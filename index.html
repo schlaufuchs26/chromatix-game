@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chromatix — Color Clash Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .container {
+      text-align: center;
+      max-width: 420px;
+      width: 90%;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 0.2em;
+      background: linear-gradient(135deg, #ff6b6b, #ffd93d, #6bcb77, #4d96ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle { color: #888; font-size: 0.85rem; margin-bottom: 1.5em; }
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 1em;
+      font-size: 1.1rem;
+    }
+    .stat { background: #16213e; padding: 0.5em 1em; border-radius: 12px; }
+    .stat span { color: #ffd93d; font-weight: bold; }
+    .color-word {
+      font-size: 4.5rem;
+      font-weight: 900;
+      margin: 0.3em 0;
+      letter-spacing: 0.05em;
+      text-shadow: 0 0 30px rgba(255,255,255,0.15);
+      transition: color 0.15s;
+    }
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 1em;
+    }
+    .btn {
+      padding: 1.2em 1em;
+      border: 3px solid transparent;
+      border-radius: 16px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s, border-color 0.1s;
+      color: #fff;
+      letter-spacing: 0.03em;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn:hover { border-color: #fff; box-shadow: 0 0 20px rgba(255,255,255,0.2); }
+    .btn-red    { background: #e74c3c; }
+    .btn-blue   { background: #3498db; }
+    .btn-green  { background: #2ecc71; }
+    .btn-yellow { background: #f1c40f; color: #1a1a2e; }
+    .feedback {
+      height: 1.5em;
+      font-size: 1.2rem;
+      margin-top: 0.5em;
+      font-weight: bold;
+    }
+    .feedback.correct { color: #2ecc71; }
+    .feedback.wrong   { color: #e74c3c; }
+    .start-btn {
+      margin-top: 1.5em;
+      padding: 0.8em 2em;
+      border: none;
+      border-radius: 50px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .start-btn:hover { transform: scale(1.05); box-shadow: 0 0 25px rgba(118,75,162,0.4); }
+    .start-btn:active { transform: scale(0.97); }
+    .highscore { color: #888; font-size: 0.8rem; margin-top: 0.5em; }
+    footer { margin-top: 2em; color: #555; font-size: 0.75rem; }
+    footer a { color: #667eea; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Chromatix</h1>
+    <p class="subtitle">Click the <strong>actual color</strong> — not the word!</p>
+    
+    <div class="stats">
+      <div class="stat">Score <span id="score">0</span></div>
+      <div class="stat">Time <span id="timer">30</span>s</div>
+    </div>
+
+    <div class="color-word" id="colorWord">⬤</div>
+
+    <div class="buttons" id="buttons">
+      <button class="btn btn-red" data-color="red">RED</button>
+      <button class="btn btn-blue" data-color="blue">BLUE</button>
+      <button class="btn btn-green" data-color="green">GREEN</button>
+      <button class="btn btn-yellow" data-color="yellow">YELLOW</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+
+    <button class="start-btn" id="startBtn">▶ Play</button>
+    <p class="highscore" id="highscore">Best: —</p>
+    <footer>Built by <a href="https://github.com/schlaufuchs26" target="_blank">Schlaufuchs</a> 🦊</footer>
+  </div>
+
+  <script>
+    const COLORS = ['red', 'blue', 'green', 'yellow'];
+    const COLOR_HEX  = { red: '#e74c3c', blue: '#3498db', green: '#2ecc71', yellow: '#f1c40f' };
+    const COLOR_TEXT = { red: 'RED', blue: 'BLUE', green: 'GREEN', yellow: 'YELLOW' };
+
+    let score = 0, timeLeft = 30, timerInterval = null, playing = false;
+    let currentDisplay = null, currentWord = null;
+    let highScore = parseInt(localStorage.getItem('chromatix-high') || '0');
+
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const colorWordEl = document.getElementById('colorWord');
+    const feedbackEl = document.getElementById('feedback');
+    const startBtn = document.getElementById('startBtn');
+    const highscoreEl = document.getElementById('highscore');
+    const buttons = document.querySelectorAll('.btn[data-color]');
+
+    function updateHighscore() {
+      highscoreEl.textContent = `Best: ${highScore}`;
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('chromatix-high', highScore);
+        highscoreEl.textContent = `Best: ${highScore} 🏆`;
+      }
+    }
+
+    function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function newRound() {
+      // Pick display color and word text — must be DIFFERENT (Stroop effect)
+      currentDisplay = pickRandom(COLORS);
+      do { currentWord = pickRandom(COLORS); } while (currentWord === currentDisplay);
+
+      colorWordEl.textContent = COLOR_TEXT[currentWord];
+      colorWordEl.style.color = COLOR_HEX[currentDisplay];
+      feedbackEl.textContent = '';
+      feedbackEl.className = 'feedback';
+    }
+
+    function handleClick(color) {
+      if (!playing) return;
+      if (color === currentDisplay) {
+        score++;
+        feedbackEl.textContent = '✓ Correct!';
+        feedbackEl.className = 'feedback correct';
+      } else {
+        score = Math.max(0, score - 1);
+        feedbackEl.textContent = '✗ Nope!';
+        feedbackEl.className = 'feedback wrong';
+      }
+      scoreEl.textContent = score;
+      newRound();
+    }
+
+    buttons.forEach(b => b.addEventListener('click', () => handleClick(b.dataset.color)));
+
+    function endGame() {
+      playing = false;
+      clearInterval(timerInterval);
+      colorWordEl.textContent = '⬤';
+      colorWordEl.style.color = '#eee';
+      feedbackEl.textContent = score >= 15 ? '🔥 Amazing!' : score >= 8 ? '👏 Nice!' : '💪 Keep trying!';
+      feedbackEl.className = 'feedback correct';
+      startBtn.textContent = '🔄 Play Again';
+      updateHighscore();
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = 30;
+      playing = true;
+      scoreEl.textContent = '0';
+      timerEl.textContent = '30';
+      feedbackEl.textContent = '';
+      feedbackEl.className = 'feedback';
+      startBtn.textContent = '...';
+      updateHighscore();
+
+      newRound();
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timerEl.textContent = timeLeft;
+        if (timeLeft <= 5) timerEl.style.color = '#e74c3c';
+        if (timeLeft <= 0) {
+          timerEl.style.color = '#ffd93d';
+          endGame();
+        }
+      }, 1000);
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (playing) return;
+      timerEl.style.color = '#ffd93d';
+      startGame();
+    });
+
+    // Init
+    colorWordEl.textContent = '⬤';
+    colorWordEl.style.color = '#eee';
+    highscoreEl.textContent = `Best: ${highScore || '—'}`;
+
+    // Keyboard support
+    document.addEventListener('keydown', e => {
+      if (!playing) return;
+      const map = { '1': 'red', '2': 'blue', '3': 'green', '4': 'yellow' };
+      if (map[e.key]) handleClick(map[e.key]);
+    });
+  </script>
+</body>
+</html>
